@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopEasy - Capstone Project</title>
+<style>
+  /* ---------- BASIC STYLES ---------- */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f5f7fa; color: #222; }
+
+  header { background: #1f3a5f; color: white; padding: 15px 30px;
+           display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 22px; }
+  header button { background: #f4b41a; border: none; padding: 8px 16px;
+                  font-weight: bold; border-radius: 4px; cursor: pointer; }
+
+  main { max-width: 1000px; margin: 25px auto; padding: 0 15px; }
+  h2 { margin-bottom: 15px; }
+
+  /* product grid */
+  #products { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+  .card { background: white; padding: 18px; border-radius: 8px; border: 1px solid #ddd; text-align: center; }
+  .card .emoji { font-size: 52px; }
+  .card h3 { margin: 10px 0 5px; font-size: 17px; }
+  .card p { color: #555; margin-bottom: 10px; }
+  .card button { background: #1f3a5f; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; }
+  .card button:hover { background: #2d5287; }
+
+  /* cart */
+  #cartBox { background: white; padding: 20px; border-radius: 8px; border: 1px solid #ddd; margin-top: 30px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; }
+  .small-btn { padding: 2px 8px; cursor: pointer; }
+  .total { font-size: 18px; font-weight: bold; margin-bottom: 15px; }
+
+  /* checkout form */
+  input { padding: 8px; margin: 5px 5px 10px 0; width: 100%; max-width: 320px; border: 1px solid #bbb; border-radius: 4px; }
+  #orderBtn { background: #2e8b57; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 15px; }
+  #message { margin-top: 12px; font-weight: bold; }
+  .ok { color: #2e8b57; } .err { color: #c0392b; }
+</style>
+</head>
+<body>
+
+<!-- ================= FRONT END (HTML) ================= -->
+<header>
+  <h1>🛒 ShopEasy</h1>
+  <button onclick="scrollToCart()">Cart (<span id="cartCount">0</span>)</button>
+</header>
+
+<main>
+  <h2>Our Products</h2>
+  <div id="products">Loading products...</div>
+
+  <div id="cartBox">
+    <h2>Your Cart</h2>
+    <div id="cartItems"></div>
+    <div class="total">Total: ₹<span id="cartTotal">0</span></div>
+
+    <h3>Checkout</h3>
+    <input type="text" id="name" placeholder="Your name"><br>
+    <input type="text" id="address" placeholder="Delivery address"><br>
+    <button id="orderBtn" onclick="placeOrder()">Place Order</button>
+    <p id="message"></p>
+  </div>
+</main>
+
+<script>
+/* ================= BACK END (JavaScript) =================
+   This part acts like our "server". It stores the data and
+   does the work. The front end talks to it using CALLBACKS.
+   setTimeout is used to pretend the server takes some time. */
+
+// Database (array of objects)
+var productsDB = [
+  { id: 1, name: "Headphones", price: 1999, emoji: "🎧" },
+  { id: 2, name: "Smart Watch", price: 3499, emoji: "⌚" },
+  { id: 3, name: "Backpack",    price: 1299, emoji: "🎒" },
+  { id: 4, name: "Sunglasses",  price: 899,  emoji: "🕶️" },
+  { id: 5, name: "Sneakers",    price: 2799, emoji: "👟" },
+  { id: 6, name: "Water Bottle",price: 399,  emoji: "🍶" }
+];
+var ordersDB = [];   // saved orders go here
+
+// Server function 1: get all products
+function getProducts(callback) {
+  setTimeout(function () {
+    callback(productsDB);          // callback runs when data is ready
+  }, 500);
+}
+
+// Server function 2: save an order
+function saveOrder(order, callback) {
+  setTimeout(function () {
+    if (order.name === "" || order.address === "") {
+      callback("Please enter name and address.", null);   // error
+    } else if (order.items.length === 0) {
+      callback("Your cart is empty.", null);               // error
+    } else {
+      order.id = ordersDB.length + 1;
+      ordersDB.push(order);
+      callback(null, order);                               // success
+    }
+  }, 800);
+}
+
+/* ================= FRONT END LOGIC ================= */
+var cart = [];   // items the user added
+
+// Show products (callback is the function we pass to getProducts)
+getProducts(function (products) {
+  var html = "";
+  for (var i = 0; i < products.length; i++) {
+    var p = products[i];
+    html += '<div class="card">' +
+              '<div class="emoji">' + p.emoji + '</div>' +
+              '<h3>' + p.name + '</h3>' +
+              '<p>₹' + p.price + '</p>' +
+              '<button onclick="addToCart(' + p.id + ')">Add to Cart</button>' +
+            '</div>';
+  }
+  document.getElementById("products").innerHTML = html;
+});
+
+function addToCart(id) {
+  // if already in cart, increase quantity
+  for (var i = 0; i < cart.length; i++) {
+    if (cart[i].id === id) {
+      cart[i].qty++;
+      showCart();
+      return;
+    }
+  }
+  // otherwise find the product and add it
+  for (var j = 0; j < productsDB.length; j++) {
+    if (productsDB[j].id === id) {
+      cart.push({ id: id, name: productsDB[j].name, price: productsDB[j].price, qty: 1 });
+    }
+  }
+  showCart();
+}
+
+function removeFromCart(index) {
+  cart.splice(index, 1);
+  showCart();
+}
+
+function showCart() {
+  var total = 0, count = 0;
+  var html = "";
+
+  if (cart.length === 0) {
+    html = "<p>Cart is empty. Add something above.</p>";
+  } else {
+    html = "<table><tr><th>Item</th><th>Price</th><th>Qty</th><th></th></tr>";
+    for (var i = 0; i < cart.length; i++) {
+      total += cart[i].price * cart[i].qty;
+      count += cart[i].qty;
+      html += "<tr><td>" + cart[i].name + "</td><td>₹" + cart[i].price + "</td><td>" +
+              cart[i].qty + '</td><td><button class="small-btn" onclick="removeFromCart(' + i + ')">Remove</button></td></tr>';
+    }
+    html += "</table>";
+  }
+
+  document.getElementById("cartItems").innerHTML = html;
+  document.getElementById("cartTotal").innerText = total;
+  document.getElementById("cartCount").innerText = count;
+}
+
+function placeOrder() {
+  var msg = document.getElementById("message");
+  msg.className = "";
+  msg.innerText = "Placing order...";
+
+  var order = {
+    name: document.getElementById("name").value.trim(),
+    address: document.getElementById("address").value.trim(),
+    items: cart,
+    total: document.getElementById("cartTotal").innerText
+  };
+
+  // callback receives (error, result)
+  saveOrder(order, function (error, result) {
+    if (error) {
+      msg.className = "err";
+      msg.innerText = error;
+    } else {
+      msg.className = "ok";
+      msg.innerText = "Order #" + result.id + " placed! Thank you, " + result.name + ". Total: ₹" + result.total;
+      cart = [];
+      showCart();
+      document.getElementById("name").value = "";
+      document.getElementById("address").value = "";
+    }
+  });
+}
+
+function scrollToCart() {
+  document.getElementById("cartBox").scrollIntoView({ behavior: "smooth" });
+}
+
+showCart();
+</script>
+</body>
+</html>
